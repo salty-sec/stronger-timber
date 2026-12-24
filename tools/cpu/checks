@@ -116,7 +116,8 @@ def judge(tag, answer, fact):
     amounts = [p[1] for p in answer["programs"]]
     check("busiest first", amounts == sorted(amounts, reverse=True) and amounts != [])
     found = amount("helpers") + answer["unnamed"]
-    check("work by helpers that are gone in a moment is not lost", found >= fact["helpers"][0] - 0.25,
+    least = fact["helpers"][0]      # On a crowded computer they get less done, so less of it may be missing.
+    check("work by helpers that are gone in a moment is not lost", found >= least - min(0.25, least / 2),
           f"accounted for {found:.2f} cores, {was('helpers')}")
     everything = sum(amounts) + answer["unnamed"]
     check("adds up to no more than the computer has", min(amounts + [answer["unnamed"]]) >= 0

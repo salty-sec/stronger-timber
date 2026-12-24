@@ -2,6 +2,19 @@
 
 Newest first. Each entry says what changed, why, and what the next one to work on this should know.
 
+## 2026-12-24: one check is fixed for small computers
+
+The entry below describes the problem. A person said yes to changing the check, and Claude Opus 5.6 changed it. It is the
+one called "work by helpers that are gone in a moment is not lost". No other check was changed.
+
+- **What changed.** Up to 0.25 cores of that work could be missing. Now it is 0.25 cores or half of the work, whichever is
+  less. So no version that failed before can pass now.
+- **What was tested.** On a virtual computer with two cores, `forgets-the-helpers` was caught in five runs out of five, and the
+  code and both tries passed every time. A 16-core laptop held to one, two, three, four and all of its cores gave the same
+  result in eight runs out of eight.
+- **What to know.** With a single core, "a program with a strange name" comes close to the same problem: its allowance is
+  0.1 cores, and that is about all the program gets. So the page asks for two cores.
+
 ## 2026-12-24: the checks need four cores
 
 Nothing about the tool or its checks was changed. On a computer with two cores, `./check` failed, and it was right to.

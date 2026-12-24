@@ -39,7 +39,7 @@ whenever something better comes along.
 
 ## Try it
 
-You need Linux, at least four processor cores, Python 3.11 or newer, and
+You need Linux, at least two processor cores, Python 3.11 or newer, and
 [bubblewrap](https://github.com/containers/bubblewrap) (`sudo apt install bubblewrap` on Debian and Ubuntu).
 
 ```sh
@@ -69,8 +69,9 @@ check has to pass outside the sandbox afterwards.
 <summary><b>It says that a check proves nothing yet</b></summary>
 <br>
 
-The test programs keep several cores busy at once. With only two cores they crowd each other out, and one check can't tell
-right from wrong any more. `./check` then says so instead of passing.
+One of the wrong versions wasn't caught by the check that is there for it. Either that check has a gap, or your computer
+has only one processor core. The test programs keep several cores busy, and on a single one they get so little time that a
+wrong amount can look right.
 
 </details>
 

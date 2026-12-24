@@ -25,5 +25,8 @@ jobs:
         run: |
           python3 --version && nproc
           for tool in tools/*/; do ./check "$(basename "$tool")"; done
+      # The checks measure time, so a crowded computer is the hardest case for them.
+      - name: Check them again on only two processor cores
+        run: for tool in tools/*/; do taskset -c 0,1 ./check "$(basename "$tool")"; done
       - name: The pictures on the front page are valid
         run: python3 -c "import glob, xml.dom.minidom as m; [m.parse(f) for f in glob.glob('docs/media/*.svg')]"
