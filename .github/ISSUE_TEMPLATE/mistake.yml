@@ -1,0 +1,30 @@
+name: A mistake that the checks miss
+description: A tool gave a wrong answer, or a check fails something that is right.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Found a way around a tool's limits? Please [report it privately](https://github.com/salty-sec/stronger-timber/security) instead.
+        Issues are public, so look through what you paste for names, file paths and programs you'd rather not show.
+  - type: textarea
+    id: what
+    attributes:
+      label: What did the tool say, and what is the right answer?
+      description: And how do you know the right answer? That is what a new check needs.
+    validations:
+      required: true
+  - type: textarea
+    id: again
+    attributes:
+      label: How can we see it ourselves?
+      description: The commands, if you have them.
+  - type: textarea
+    id: system
+    attributes:
+      label: Your system
+      description: Your Linux and its version, how many processor cores it has, and what `./check TOOL` prints.
+  - type: input
+    id: ai
+    attributes:
+      label: AI tools
+      description: If one helped you to find this or to write it, say which. That is fine, we just like to know.

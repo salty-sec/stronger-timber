@@ -1,0 +1,29 @@
+name: A result with a model
+description: You gave a tool to a model and want to share what came out, good or bad.
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Which model, and through which program?
+      description: For a model on your own computer, its size and the engine too.
+    validations:
+      required: true
+  - type: textarea
+    id: saw
+    attributes:
+      label: What could it see?
+      description: The purpose and the checks only? The code? The history? How many tries did it have, and how long did they take?
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What came out?
+      description: Which checks passed, and what you found when you read the code or used it. A link to the code helps.
+    validations:
+      required: true
+  - type: input
+    id: ai
+    attributes:
+      label: AI tools
+      description: If one helped you to write this issue, say which. That is fine, we just like to know.

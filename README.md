@@ -1,6 +1,24 @@
-# Stronger Timber
+<p align="center">
+  <img src="docs/media/stronger-timber.svg" width="100%" alt="Stronger Timber, ἰσχυρὰ ξύλα. A Greek vase painting of the ship of Theseus, rowed by mice. Its old planks fall into the sea one by one and new ones take their place. A cracked plank is refused. When every plank is new, the black sail turns white, and the captain, a clockwork mouse, says: same ship!">
+  <br>
+  <sub>Theseus forgot to change his black sail on the way home. This crew remembers, once every plank has been checked.</sub>
+</p>
 
-**ἰσχυρὰ ξύλα**
+<p align="center">
+  <a href="https://github.com/salty-sec/stronger-timber/actions/workflows/ci.yml"><img src="https://github.com/salty-sec/stronger-timber/actions/workflows/ci.yml/badge.svg?branch=main" alt="Checks on main"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache%202.0-c96f36" alt="Apache 2.0 licence"></a>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-c96f36" alt="Python 3.11 or newer">
+  <img src="https://img.shields.io/badge/runs%20on-Linux-5b6b79" alt="Runs on Linux">
+</p>
+
+<p align="center">
+  <a href="#try-it"><b>Try it</b></a> ·
+  <a href="#why-the-checks-matter-most">Why checks</a> ·
+  <a href="#what-a-tool-looks-like">What a tool looks like</a> ·
+  <a href="#the-question">The question</a> ·
+  <a href="#where-this-stands">Where this stands</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
 > They took away the old planks as they decayed, putting in new and stronger timber in their place.
 >
@@ -9,8 +27,43 @@
 An AI can write a small tool in a minute, and next year's AI will write a better one. So which part of a tool is worth
 keeping?
 
-Our answer: not the code. Keep **what the tool is for** and **how you know it's right**, and let the code be replaced
+**Our answer: not the code.** Keep **what the tool is for** and **how you know it's right**, and let the code be replaced
 whenever something better comes along.
+
+<p align="center">
+  <img src="docs/media/check.svg" width="100%" alt="A terminal running ./check cpu. The tool passes 11 checks, and then each of the 9 versions that are known to be wrong is caught by one of them.">
+  <br>
+  <sub>A real run, with the lines shown one by one. The tool has to pass every check, and every wrong version has to be
+  caught.</sub>
+</p>
+
+## Try it
+
+You need Linux, Python 3.11 or newer, and [bubblewrap](https://github.com/containers/bubblewrap)
+(`sudo apt install bubblewrap` on Debian and Ubuntu).
+
+```sh
+git clone https://github.com/salty-sec/stronger-timber.git
+cd stronger-timber
+./check cpu             # check the tool, and check the checks; takes about ten seconds
+tools/cpu/code/cpu      # use the tool: what is using my processor right now?
+```
+
+Bubblewrap stops the tool from changing files or going online while it is checked. It doesn't stop it from reading your
+files, and the checks themselves run without limits, so read a tool and its checks before you run them.
+
+<details>
+<summary><b>It says that the limits can't be enforced</b></summary>
+<br>
+
+Bubblewrap is missing, or your system doesn't let it start. Ubuntu 24.04 and later can restrict the feature it needs.
+`sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0` allows it until you restart. That is a security setting for
+the whole computer, so it's your choice.
+
+An AI working in a sandbox of its own can't start a second one either. It can use `./check cpu --no-limits`, and the full
+check has to pass outside the sandbox afterwards.
+
+</details>
 
 ## Why the checks matter most
 
@@ -36,17 +89,7 @@ catches it, whoever wrote the code.
 New code has to pass every check and be measurably better at something. And the checks are checked too: each one has to
 catch at least one of the wrong versions, because a check that never fails proves nothing.
 
-## Try it
-
-You need Linux, Python 3.11 or newer, and [bubblewrap](https://github.com/containers/bubblewrap), which stops the tool
-from changing files or going online while it is checked.
-
-```bash
-./check cpu
-```
-
-It takes about ten seconds. To use the tool itself, run `tools/cpu/code/cpu`. An AI working in a sandbox of its own can
-add `--no-limits`, and the full check has to pass outside it afterwards.
+There is one tool so far, [`cpu`](tools/cpu/purpose.md).
 
 ## The question
 
@@ -74,9 +117,23 @@ own tries but not for anyone else's. How to do it in an open project is a questi
 The real test comes next: a stronger model takes over a weaker one's version. [The history](tools/cpu/history.md) has the
 details so far.
 
+## Taking part
+
+**The most useful thing you can send is a mistake:** a version that passes every check and is still wrong. New versions,
+new tools and results with other models are welcome too, also when they show that the idea doesn't work.
+
+You may use AI tools, as long as you say so. [CONTRIBUTING.md](CONTRIBUTING.md) explains how, and
+[SECURITY.md](SECURITY.md) how to report a security problem privately.
+
 ## Related work
 
 - [Freehand](https://arxiv.org/abs/2612.02442) finds that fixed instructions help weaker models and hold back the
   strongest ones.
 - [Dynamic Agent Skills](https://arxiv.org/abs/2607.10113) surveys 124 papers on AI agents that store and maintain skills.
 - [Large Language Models as Tool Makers](https://arxiv.org/abs/2305.17126) has one model make tools for another to use.
+
+## Licence
+
+Stronger Timber is under the [Apache License 2.0](LICENSE). Use it for anything, commercial products included. In return,
+the credit stays with the code: if you pass it on, or something made from it, include the licence and what the
+[NOTICE](NOTICE) file says about where it came from, and mark the files that you changed.

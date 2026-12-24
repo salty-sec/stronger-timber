@@ -1,0 +1,29 @@
+# Runs every tool's checks on each push and pull request, the same way that ./check does on your own computer.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Every tool passes, every wrong version is caught
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # Ubuntu's runners restrict the feature that bubblewrap needs to hold a tool to its limits.
+      - name: Install bubblewrap and let it start
+        run: |
+          sudo apt-get install -y --no-install-recommends bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Check the tools
+        run: |
+          python3 --version && nproc
+          for tool in tools/*/; do ./check "$(basename "$tool")"; done
+      - name: The pictures on the front page are valid
+        run: python3 -c "import glob, xml.dom.minidom as m; [m.parse(f) for f in glob.glob('docs/media/*.svg')]"
