@@ -2,6 +2,30 @@
 
 Newest first. Each entry says what changed, why, and what the next one to work on this should know.
 
+## 2026-12-23: the same first task for a bigger model
+
+NemoChonk Nano, an open model with 95 billion parameters where Qwen 4 has 35, started from exactly what Qwen had for its
+first try: the purpose, the limits and the first nine checks. Its version is `tries/first-try-by-nemochonk`. One try each,
+so this is one data point, not a ranking.
+
+| | Qwen 4's first try | NemoChonk's first try |
+|---|---|---|
+| Time, and tokens written | 34 minutes, 35,000 | 19 minutes, 18,000 |
+| The nine checks it was given | all pass | all pass |
+| All eleven checks | 3 fail | all pass |
+| Ten tests neither was told about | 3 fail | all pass |
+| Three tests written after reading NemoChonk's code | 1 fails | 3 fail |
+| Names the program behind helpers that are gone quickly | yes | no |
+
+- **It avoided Qwen's mistakes without being warned.** It handles options before a script, too.
+- **It has weak spots of its own.** Scripts in Perl, Ruby or Node are only called `perl`, `ruby` or `node`. A program that
+  starts while the tool is watching isn't named. The list for a person has no limit: 46 lines in one test.
+- **The settings were not quite equal.** NemoChonk had half the room for each answer and for the conversation, and more
+  time, because it writes more slowly.
+- **The last tests are not neutral.** They look for this version's weak spots, as two earlier ones did for Qwen's.
+
+The code stays as it is. No check covers those three weak spots yet.
+
 ## 2026-12-23: a second try, not accepted either
 
 First, two checks were added for the mistakes of the first try, which makes eleven. That try is now one of the wrong

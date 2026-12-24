@@ -63,18 +63,16 @@ If starting fresh does just as well, we are wrong, and there is no reason to kee
 This is an idea with one example, and it doesn't answer the question yet. The code hasn't been replaced, and the same AI
 wrote the code, the checks and the wrong versions.
 
-A small open model, running on a laptop, has tried twice. Its first version, written from the purpose, the limits and the
-checks alone, passed every check and did one thing better than the current code. It also made two mistakes that no check
-covered. We added a check for each, and its second version passed those too, but it had a new mistake and had lost the
-better idea.
+Two open models that run on laptops have written versions of their own. We don't expect them to replace the code. They
+show what a first version looks like, and they test the checks. All three versions so far passed every check they were
+given, and in each one we then found mistakes that no check covered.
 
-So the most important thing we have learned is a warning: **a version can pass every check and still be worse.** Both
-times, it took tests the model hadn't seen, or someone reading the code, to notice. How to keep such tests unseen in an
-open project is a question we haven't answered. [The history](tools/cpu/history.md) has the details.
+So the most important thing we have learned is a warning: **a version can pass every check and still be worse.** It took
+tests the model hadn't seen, or someone reading the code, to notice. How to keep such tests unseen in an open project is a
+question we haven't answered.
 
-Two things are still missing. Nothing compares new code with the old yet, so "measurably better" is up to whoever looks.
-And the limits only hold while a tool is being checked, and don't stop it from reading your files, so read a tool before
-you use it.
+The real test comes next: a stronger model takes over a weaker one's version. [The history](tools/cpu/history.md) has the
+details so far.
 
 ## Related work
 
