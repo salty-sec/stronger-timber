@@ -68,8 +68,8 @@ show what a first version looks like, and they test the checks. All three versio
 given, and in each one we then found mistakes that no check covered.
 
 So the most important thing we have learned is a warning: **a version can pass every check and still be worse.** It took
-tests the model hadn't seen, or someone reading the code, to notice. How to keep such tests unseen in an open project is a
-question we haven't answered.
+tests the model hadn't seen, or someone reading the code, to notice. We keep ours outside this repo, which works for our
+own tries but not for anyone else's. How to do it in an open project is a question we haven't answered.
 
 The real test comes next: a stronger model takes over a weaker one's version. [The history](tools/cpu/history.md) has the
 details so far.
