@@ -2,11 +2,30 @@
 
 Newest first. Each entry says what changed, why, and what the next one to work on this should know.
 
+## 2026-12-23: a second try, not accepted either
+
+First, two checks were added for the mistakes of the first try, which makes eleven. That try is now one of the wrong
+versions. Then Qwen 4 got its own code back and was asked to make it pass, in a new conversation. It took 16 minutes. The
+result is `tries/second-try-by-qwen4`.
+
+- **It found both causes and fixed them**, and passes all eleven checks. It answers in 1.0 second, the current code in 1.5.
+- **It mixes up some scripts.** `python3 -u a.py` and `python3 -u b.py` became one line that names neither, because of
+  the option before the script. Its first try got this right. Two tests it wasn't told about caught it, and no check does.
+- **It threw the good idea away.** To fix the lifetime mistake, it stopped counting the work of finished helpers at all,
+  so it no longer names the program behind them.
+
+What to know for the next try:
+
+- **Passing the checks was not enough.** This version passes them all and is faster, so our own rule would have accepted
+  it, and the tool would have become worse. Only tests it hadn't seen showed that.
+- **What no check asks for can get lost.** Nothing told Qwen that naming the helpers was worth keeping. It hadn't been
+  given this history, which would have said so.
+
 ## 2026-12-23: a first try at replacing the code, not accepted
 
 Qwen 4 35B-A3B, an open model in a 4-bit version, wrote its own version on a laptop in 34 minutes. It had the purpose, the
 limits and the checks, and couldn't see the code, the wrong versions or this history. Its version is
-`tries/2026-12-23-qwen4`.
+now `wrong/first-try-by-qwen4`.
 
 - **It passed all nine checks**, and five extra tests it wasn't told about.
 - **It does one thing better.** The kernel adds the work of finished helpers to the program that started them, and this
@@ -14,7 +33,7 @@ limits and the checks, and couldn't see the code, the wrong versions or this his
 - **The same idea makes it wrong.** When a helper finishes, all the work of its whole life is added at once. A program that
   never used more than one core was shown with 5.88.
 - **It splits some programs up.** Processes started with different words get a line each, unless they run a script.
-- **No check covers those last two.** They were found by reading its code. Both need a check before the next try.
+- **No check covered those last two.** They were found by reading its code.
 
 It also showed what was wrong here:
 

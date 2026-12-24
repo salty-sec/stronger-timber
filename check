@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check TOOL [--no-limits]: runs a tool's checks, on its code and on the versions that are wrong on purpose.
+"""check TOOL [--no-limits]: runs a tool's checks, on its code and on the versions that are known to be wrong.
 
 The code has to pass every check. Each wrong version has to fail at least one, and each check has to catch at least one
 wrong version: a check that never fails proves nothing.
@@ -41,7 +41,7 @@ def main():
     if free:
         print("\n" + ("Passed, but without its limits. Run the full check outside the sandbox." if good else "Something is wrong."))
         sys.exit(not good)
-    print("\nVersions that are wrong on purpose")
+    print("\nVersions that are known to be wrong")
     for version in wrong:
         failed = [f"{name}" + (f" ({detail})" if detail else "") for name, passed, detail in results[version] if not passed]
         good &= bool(failed)

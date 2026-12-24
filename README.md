@@ -28,7 +28,7 @@ catches it, whoever wrote the code.
 | `purpose.md` | What a person wants, and what a good answer looks like | A person |
 | `checks` | Tests where the true answer is known | A person, or an AI with a person's yes |
 | `limits.toml` | What the tool is allowed to do | A person |
-| `wrong/` | Versions that are wrong on purpose | Anyone can add one |
+| `wrong/` | Versions known to be wrong, on purpose or not | Anyone can add one |
 | `history.md` | What was changed, why, and what was learned | Whoever makes the change adds to it |
 | `tries/` | New code that wasn't accepted, kept to learn from | Anyone can add one |
 | `code/` | The tool itself, in any language | Any AI, at any time |
@@ -63,9 +63,14 @@ If starting fresh does just as well, we are wrong, and there is no reason to kee
 This is an idea with one example, and it doesn't answer the question yet. The code hasn't been replaced, and the same AI
 wrote the code, the checks and the wrong versions.
 
-There has been one try. A small open model, running on a laptop, wrote its own version from the purpose and the checks
-alone. It passed every check and did one thing better than the current code. It also made two mistakes that no check
-covers, so it wasn't accepted. [The history](tools/cpu/history.md) has the details.
+A small open model, running on a laptop, has tried twice. Its first version, written from the purpose, the limits and the
+checks alone, passed every check and did one thing better than the current code. It also made two mistakes that no check
+covered. We added a check for each, and its second version passed those too, but it had a new mistake and had lost the
+better idea.
+
+So the most important thing we have learned is a warning: **a version can pass every check and still be worse.** Both
+times, it took tests the model hadn't seen, or someone reading the code, to notice. How to keep such tests unseen in an
+open project is a question we haven't answered. [The history](tools/cpu/history.md) has the details.
 
 Two things are still missing. Nothing compares new code with the old yet, so "measurably better" is up to whoever looks.
 And the limits only hold while a tool is being checked, and don't stop it from reading your files, so read a tool before

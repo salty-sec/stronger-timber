@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""What is using the processor right now, busiest first, measured in whole cores.
+
+Run plainly for a short list for a person, or with --json for one JSON object:
+
+    {"cores": 8, "busy": 2.6, "unnamed": 0.1,
+     "programs": [{"name": "python3 render.py", "cores": 2.0, "processes": 2}]}
+
+It watches every process for about a second and divides the CPU time each one used during that watch by the
+length of the watch, so the answer is about this moment, not an average since the program started. One core kept
+fully busy reads 1.0. Work that can't be pinned on a program because the program was gone too quickly is counted
+as "unnamed".
+"""
+
+import json
+import os
+import sys
+import time
+
+WATCH_SECONDS = 1.0   # How long to watch: long enough to be steady, short enough to be about now.
+MAX_LINES = 15        # How many programs to show a person.
+
+TICKS_PER_SECOND = os.sysconf("SC_CLK_TCK")
+
+
+def watch():
+    """One look at the machine: how busy it is overall, and each process's CPU time, name and command line."""
+    busy_ticks = 0
+    with open("/proc/stat") as f:
+        for line in f:
+            if line.startswith("cpu "):
+                # user nice system idle iowait irq softirq steal guest guest_nice
+                fields = [int(x) for x in line.split()[1:]]
+                # Busy is everything except idle and iowait: user nice system irq softirq. Guest time is left out
+                # because it is already counted in user, and steal is left out because it is another computer's
+                # turn on the core, not work this one was asked to do.
+                busy_ticks = sum(fields[:3]) + sum(fields[5:7])
+                break
+    processes = {}
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            with open(f"/proc/{entry}/stat", errors="replace") as f:
+                stat = f.read()
+            with open(f"/proc/{entry}/cmdline", "rb") as f:
+                cmdline = f.read()
+        except OSError:
+            continue                                   # The process is gone or hidden from us.
+        opening, closing = stat.index("("), stat.rindex(")")
+        # A program can put anything in its name, spaces and parentheses included, so the name is taken as
+        # everything between the first "(" and the last ")" and the numbers are read from after it.
+        comm = stat[opening + 1:closing]
+        fields = stat[closing + 2:].split()
+        if len(fields) < 20:
+            continue
+        # utime and stime: the CPU time this process itself has used. The times of children it has reaped
+        # (cutime, cstime) are not used: they cover a helper's whole life, so work a helper did long ago would
+        # be charged to its parent now, and the same work is also counted while the helper is still alive.
+        # Work by a helper that has already gone is instead part of "unnamed".
+        cpu = (int(fields[11]) + int(fields[12])) / TICKS_PER_SECOND
+        processes[entry] = (cpu, fields[19], cmdline, comm)   # fields[19] is the start time, to notice
+                                                              # when a process number gets reused.
+    return busy_ticks, processes
+
+
+def program_of(pid, cmdline, comm):
+    """The name a person would use for this program, and the key deciding which processes are one program."""
+    args = [a.decode("utf-8", "replace") for a in cmdline.split(b"\0") if a]
+    if not args:
+        return f"[{comm}]", ("kernel", comm)            # A kernel thread, which has no command line.
+    if len(args) >= 2:
+        script = args[1]
+        # "python3 render.py" is one program however many processes it runs or arguments it passes, so a
+        # script is resolved against the process's own directory and used as the identity of the program.
+        if not os.path.isabs(script):
+            try:
+                script = os.path.join(os.readlink(f"/proc/{pid}/cwd"), script)
+            except OSError:
+                pass
+        script = os.path.normpath(script)
+        if os.path.isfile(script):
+            return f"{args[0]} {script}", ("script", args[0], script)
+    # Anything else is one program by what it is: the file being run. Its arguments say how it was started, not
+    # what program it is, so the same program started twice in two different ways is one line, added up.
+    program = program_file(pid, args[0])
+    return program, ("program", program)
+
+
+def program_file(pid, first):
+    """The file a process is running, whichever name it was started under: the same file is the same program."""
+    try:
+        return os.path.realpath(os.readlink(f"/proc/{pid}/exe"))
+    except OSError:
+        pass                                            # Not ours to look at, so fall back on the name it was started with.
+    if not os.path.isabs(first):
+        try:
+            first = os.path.join(os.readlink(f"/proc/{pid}/cwd"), first)
+        except OSError:
+            pass
+    return os.path.normpath(first)
+
+
+def measure():
+    started = time.monotonic()
+    busy1, before = watch()
+    time.sleep(WATCH_SECONDS)
+    busy2, after = watch()
+    elapsed = time.monotonic() - started
+
+    programs = {}
+    for pid, (cpu, starttime, cmdline, comm) in after.items():
+        earlier = before.get(pid)
+        if earlier is None or earlier[1] != starttime:
+            continue          # Too new to measure, or the number was reused: its work goes to "unnamed".
+        used = cpu - earlier[0]
+        if used <= 0:
+            continue
+        name, key = program_of(pid, cmdline, comm)
+        group = programs.setdefault(key, {"name": name, "cores": 0.0, "processes": 0})
+        group["cores"] += used / elapsed
+        group["processes"] += 1
+
+    programs = sorted(programs.values(), key=lambda g: g["cores"], reverse=True)
+    busy = (busy2 - busy1) / TICKS_PER_SECOND / elapsed
+    return {
+        "cores": os.cpu_count() or len(os.sched_getaffinity(0)),
+        "busy": busy,
+        "unnamed": max(0.0, busy - sum(g["cores"] for g in programs)),
+        "programs": programs,
+    }
+
+
+def show_for_people(answer):
+    print(f"{answer['busy']:.2f} of {answer['cores']} cores busy"
+          + (f" ({answer['unnamed']:.2f} unaccounted)" if answer["unnamed"] > 0.005 else ""))
+    if not answer["programs"]:
+        print("Nothing is using the processor right now.")
+        return
+    for group in answer["programs"][:MAX_LINES]:
+        name = group["name"]
+        if len(name) > 88:                       # Long command lines stay readable; the JSON keeps them whole.
+            name = name[:85] + "..."
+        line = f"{group['cores']:5.2f}  {name}"
+        if group["processes"] > 1:
+            line += f"  ({group['processes']} processes)"
+        print(line)
+    if len(answer["programs"]) > MAX_LINES:
+        print(f"... and {len(answer['programs']) - MAX_LINES} more")
+
+
+def main():
+    answer = measure()
+    if "--json" in sys.argv[1:]:
+        print(json.dumps({"cores": answer["cores"],
+                          "busy": round(answer["busy"], 3),
+                          "unnamed": round(answer["unnamed"], 3),
+                          "programs": answer["programs"]}))
+    else:
+        show_for_people(answer)
+
+
+if __name__ == "__main__":
+    main()

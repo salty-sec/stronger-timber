@@ -7,7 +7,7 @@ what the tool says. The programs get new names every time, so a tool can't be wr
 It reads the versions to check as JSON, {"commands": {name: [program, ...]}, "seconds": 5}, and prints the results as
 JSON, {name: [[check, passed, detail], ...]}. All versions look at the same programs at the same time.
 """
-import json, os, secrets, signal, subprocess, sys, tempfile, time
+import json, os, secrets, shutil, signal, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
 QUIET = 6       # Seconds the programs wait before they start work, so that an average since their start is far too low.
@@ -20,13 +20,20 @@ if kind == "odd":
     ctypes.CDLL(None).prctl(15, b"x) S 1 (", 0, 0, 0)
 def used():
     a, b = resource.getrusage(resource.RUSAGE_SELF), resource.getrusage(resource.RUSAGE_CHILDREN)
-    return a.ru_utime + a.ru_stime + b.ru_utime + b.ru_stime
+    return a.ru_utime + a.ru_stime + (0 if kind == "retired" else b.ru_utime + b.ru_stime)
 def work(seconds):
     end = time.monotonic() + seconds
     while time.monotonic() < end: pass
+if kind == "retired":                                   # Its helpers work now, and rest until they finish, one after another.
+    for i in range(12):
+        if os.fork() == 0: work(0.6); time.sleep(quiet + 0.2 * i); os._exit(0)
 time.sleep(quiet)
 while True:
     if kind == "asleep": time.sleep(0.05)
+    elif kind == "retired":
+        try: os.waitpid(-1, os.WNOHANG)
+        except ChildProcessError: pass
+        time.sleep(0.05)
     elif kind == "helpers":                             # Starts helpers that are gone again after a moment.
         if os.fork() == 0: work(0.04); os._exit(0)
         os.wait()
@@ -39,7 +46,7 @@ def main():
     order = json.load(sys.stdin)
     tag = "t" + secrets.token_hex(3)
     with tempfile.TemporaryDirectory() as folder:
-        started = {}
+        started, words = {}, []
         def start(kind, count=1):
             script = f"{folder}/{tag}-{kind}.py"
             open(script, "w").write(WORKER)
@@ -67,13 +74,17 @@ def main():
             except (ValueError, KeyError, TypeError, OSError) as e: answer = f"no usable answer: {e}"
             return answer, begin, time.monotonic()
         try:
-            for kind, count in (("full", 1), ("half", 1), ("team", 3), ("odd", 1), ("asleep", 1), ("helpers", 1)): start(kind, count)
+            for kind, count in (("full", 1), ("half", 1), ("team", 3), ("odd", 1), ("asleep", 1), ("helpers", 1),
+                                ("retired", 1)): start(kind, count)
+            program = shutil.copy(shutil.which("bash"), f"{folder}/{tag}-words")    # Not a script, so it has only its own name.
+            words = [subprocess.Popen([program, "-c", "while :; do :; done", word]) for word in ("one", "two")]
             time.sleep(QUIET + 1)
             with ThreadPoolExecutor() as pool:
                 first = dict(zip(order["commands"], pool.map(ask, order["commands"].values())))
             time.sleep(0.2)
             facts = {n: {k: truth(k, b, e) for k in started} for n, (_, b, e) in first.items()}
         finally:
+            for process in words: process.kill(); process.wait()
             for group in started.values():
                 for process, _ in group: process.kill(); process.wait()
         print(json.dumps({n: judge(tag, first[n][0], facts[n]) for n in order["commands"]}))
@@ -98,6 +109,9 @@ def judge(tag, answer, fact):
     team = lines("team")
     check("three processes of one program are one line, added up", len(team) == 1 and team[0][2] == 3 and close("team"),
           f"{len(team)} line(s), {said('team')}")
+    words = [p for p in answer["programs"] if f"{tag}-words" in p[0]]
+    check("one program started in two different ways is one line", len(words) == 1 and words[0][2] == 2, f"{len(words)} line(s)")
+    check("a helper that finishes isn't counted for its whole life", close("retired"), said("retired"))
     check("a sleeping program isn't blamed", amount("asleep") < 0.05, said("asleep"))
     amounts = [p[1] for p in answer["programs"]]
     check("busiest first", amounts == sorted(amounts, reverse=True) and amounts != [])
