@@ -16,7 +16,8 @@ WORKER = r'''
 import os, resource, sys, time
 kind, quiet, log = sys.argv[1], float(sys.argv[2]), open(sys.argv[3], "a", buffering=1)
 if kind == "odd":
-    open("/proc/self/comm", "w").write("x) S 1 (")      # A name that trips up careless reading of /proc.
+    import ctypes                                       # A name that trips up careless reading of /proc.
+    ctypes.CDLL(None).prctl(15, b"x) S 1 (", 0, 0, 0)
 def used():
     a, b = resource.getrusage(resource.RUSAGE_SELF), resource.getrusage(resource.RUSAGE_CHILDREN)
     return a.ru_utime + a.ru_stime + b.ru_utime + b.ru_stime

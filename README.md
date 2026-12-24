@@ -30,6 +30,7 @@ catches it, whoever wrote the code.
 | `limits.toml` | What the tool is allowed to do | A person |
 | `wrong/` | Versions that are wrong on purpose | Anyone can add one |
 | `history.md` | What was changed, why, and what was learned | Whoever makes the change adds to it |
+| `tries/` | New code that wasn't accepted, kept to learn from | Anyone can add one |
 | `code/` | The tool itself, in any language | Any AI, at any time |
 
 New code has to pass every check and be measurably better at something. And the checks are checked too: each one has to
@@ -44,7 +45,8 @@ from changing files or going online while it is checked.
 ./check cpu
 ```
 
-It takes about ten seconds. To use the tool itself, run `tools/cpu/code/cpu`.
+It takes about ten seconds. To use the tool itself, run `tools/cpu/code/cpu`. An AI working in a sandbox of its own can
+add `--no-limits`, and the full check has to pass outside it afterwards.
 
 ## The question
 
@@ -58,8 +60,12 @@ If starting fresh does just as well, we are wrong, and there is no reason to kee
 
 ## Where this stands
 
-This is an idea with one example. The example shows that checks can catch mistakes that look right. It doesn't answer the
-question: its code has not been replaced yet, and the same AI wrote the code, the checks and the wrong versions.
+This is an idea with one example, and it doesn't answer the question yet. The code hasn't been replaced, and the same AI
+wrote the code, the checks and the wrong versions.
+
+There has been one try. A small open model, running on a laptop, wrote its own version from the purpose and the checks
+alone. It passed every check and did one thing better than the current code. It also made two mistakes that no check
+covers, so it wasn't accepted. [The history](tools/cpu/history.md) has the details.
 
 Two things are still missing. Nothing compares new code with the old yet, so "measurably better" is up to whoever looks.
 And the limits only hold while a tool is being checked, and don't stop it from reading your files, so read a tool before

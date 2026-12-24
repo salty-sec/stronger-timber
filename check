@@ -1,24 +1,33 @@
 #!/usr/bin/env python3
-"""check TOOL: runs a tool's checks, on its code and on the versions that are wrong on purpose.
+"""check TOOL [--no-limits]: runs a tool's checks, on its code and on the versions that are wrong on purpose.
 
 The code has to pass every check. Each wrong version has to fail at least one, and each check has to catch at least one
 wrong version: a check that never fails proves nothing.
+
+With --no-limits it checks only the code, and doesn't hold it to its limits. That is for working on a tool inside an
+agent's own sandbox, where a second one can't start. The full check still has to pass afterwards, outside it.
 """
 import json, os, shutil, subprocess, sys, tomllib
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
+    free = "--no-limits" in sys.argv and not sys.argv.remove("--no-limits")
     if len(sys.argv) != 2 or not os.path.isdir(folder := f"{here}/tools/{sys.argv[1]}"):
-        sys.exit("Usage: ./check TOOL, where TOOL is one of: " + ", ".join(sorted(os.listdir(f"{here}/tools"))))
+        sys.exit("Usage: ./check TOOL [--no-limits], where TOOL is one of: " + ", ".join(sorted(os.listdir(f"{here}/tools"))))
     with open(f"{folder}/limits.toml", "rb") as f: limits = tomllib.load(f)
     fence = []
-    if not (limits["write"] and limits["network"]):
+    if not free and not (limits["write"] and limits["network"]):
         fence = ["bwrap", "--bind" if limits["write"] else "--ro-bind", "/", "/", "--die-with-parent"]
         if not limits["network"]: fence.append("--unshare-net")
         if not shutil.which("bwrap") or subprocess.run(fence + ["true"], capture_output=True).returncode:
-            sys.exit("The limits can't be enforced here: this needs bubblewrap (bwrap), and permission to use it.")
-    code = [f"code/{n}" for n in sorted(os.listdir(f"{folder}/code"))]
-    wrong = [f"wrong/{n}" for n in sorted(os.listdir(f"{folder}/wrong"))]
+            sys.exit("The limits can't be enforced here: this needs bubblewrap (bwrap), and permission to use it.\n"
+                     "Inside an agent's sandbox, use --no-limits, and run the full check outside it afterwards.")
+    def versions(kind):     # Files that can't be run on their own are parts of one that can.
+        return [f"{kind}/{n}" for n in sorted(os.listdir(f"{folder}/{kind}")) if os.access(f"{folder}/{kind}/{n}", os.X_OK)
+                and os.path.isfile(f"{folder}/{kind}/{n}")]
+    code = versions("code")
+    wrong = [] if free else versions("wrong")
+    if not code: sys.exit(f"There is no code yet: tools/{sys.argv[1]}/code/ is empty.")
     order = {"seconds": limits["seconds"], "commands": {n: fence + [f"{folder}/{n}"] for n in code + wrong}}
     print(f"Checking {sys.argv[1]}. This takes a moment.\n")
     done = subprocess.run([f"{folder}/checks"], input=json.dumps(order), capture_output=True, text=True)
@@ -29,6 +38,9 @@ def main():
         for name, passed, detail in results[version]:
             good &= passed
             print(f"  {'pass' if passed else 'FAIL'}  {name}" + (f" ({detail})" if detail else ""))
+    if free:
+        print("\n" + ("Passed, but without its limits. Run the full check outside the sandbox." if good else "Something is wrong."))
+        sys.exit(not good)
     print("\nVersions that are wrong on purpose")
     for version in wrong:
         failed = [f"{name}" + (f" ({detail})" if detail else "") for name, passed, detail in results[version] if not passed]
