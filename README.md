@@ -39,8 +39,8 @@ whenever something better comes along.
 
 ## Try it
 
-You need Linux, Python 3.11 or newer, and [bubblewrap](https://github.com/containers/bubblewrap)
-(`sudo apt install bubblewrap` on Debian and Ubuntu).
+You need Linux, at least four processor cores, Python 3.11 or newer, and
+[bubblewrap](https://github.com/containers/bubblewrap) (`sudo apt install bubblewrap` on Debian and Ubuntu).
 
 ```sh
 git clone https://github.com/salty-sec/stronger-timber.git
@@ -62,6 +62,15 @@ the whole computer, so it's your choice.
 
 An AI working in a sandbox of its own can't start a second one either. It can use `./check cpu --no-limits`, and the full
 check has to pass outside the sandbox afterwards.
+
+</details>
+
+<details>
+<summary><b>It says that a check proves nothing yet</b></summary>
+<br>
+
+The test programs keep several cores busy at once. With only two cores they crowd each other out, and one check can't tell
+right from wrong any more. `./check` then says so instead of passing.
 
 </details>
 

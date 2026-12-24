@@ -2,6 +2,18 @@
 
 Newest first. Each entry says what changed, why, and what the next one to work on this should know.
 
+## 2026-12-24: the checks need four cores
+
+Nothing about the tool or its checks was changed. On a computer with two cores, `./check` failed, and it was right to.
+
+- **One check had no power there.** The test programs want almost nine cores. With two, the one with short-lived helpers
+  only got 0.2 of a core, and its check allows a difference of 0.25. So `forgets-the-helpers` slipped through.
+- **The rule about wrong versions caught it.** The tool itself passed every check, so without that rule the result would
+  have looked fine.
+- **With four cores it works**, in three runs out of three.
+
+An allowance that shrinks with the program's share could fix it. That changes a check, so a person has to agree first.
+
 ## 2026-12-23: the same first task for a bigger model
 
 NemoChonk Nano, an open model with 95 billion parameters where Qwen 4 has 35, started from exactly what Qwen had for its
