@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""The checks for the processor tool.
+
+It starts programs whose use of the processor is known, because each one keeps count of its own, and compares that with
+what the tool says. The programs get new names every time, so a tool can't be written to recognise them.
+
+It reads the versions to check as JSON, {"commands": {name: [program, ...]}, "seconds": 5}, and prints the results as
+JSON, {name: [[check, passed, detail], ...]}. All versions look at the same programs at the same time.
+"""
+import json, os, secrets, signal, subprocess, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor
+
+QUIET = 6       # Seconds the programs wait before they start work, so that an average since their start is far too low.
+
+WORKER = r'''
+import os, resource, sys, time
+kind, quiet, log = sys.argv[1], float(sys.argv[2]), open(sys.argv[3], "a", buffering=1)
+if kind == "odd":
+    open("/proc/self/comm", "w").write("x) S 1 (")      # A name that trips up careless reading of /proc.
+def used():
+    a, b = resource.getrusage(resource.RUSAGE_SELF), resource.getrusage(resource.RUSAGE_CHILDREN)
+    return a.ru_utime + a.ru_stime + b.ru_utime + b.ru_stime
+def work(seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end: pass
+time.sleep(quiet)
+while True:
+    if kind == "asleep": time.sleep(0.05)
+    elif kind == "helpers":                             # Starts helpers that are gone again after a moment.
+        if os.fork() == 0: work(0.04); os._exit(0)
+        os.wait()
+    elif kind == "half": work(0.02); time.sleep(0.02)
+    else: work(0.04)
+    log.write(f"{time.monotonic()} {used()}\n")
+'''
+
+def main():
+    order = json.load(sys.stdin)
+    tag = "t" + secrets.token_hex(3)
+    with tempfile.TemporaryDirectory() as folder:
+        started = {}
+        def start(kind, count=1):
+            script = f"{folder}/{tag}-{kind}.py"
+            open(script, "w").write(WORKER)
+            started[kind] = [(subprocess.Popen([sys.executable, script, kind, str(QUIET), f"{script}.{i}"]), f"{script}.{i}")
+                             for i in range(count)]
+        def truth(kind, begin, end):
+            """The least and the most it used over any second of that time. On a full computer the two are far apart."""
+            low = high = 0
+            for _, log in started[kind]:
+                points = [tuple(map(float, line.split())) for line in open(log).read().splitlines()[:-1]]
+                points = [p for p in points if begin - 0.7 <= p[0] <= end]   # Some answers come too fast to measure alone.
+                span = min(1, 0.9 * (points[-1][0] - points[0][0]))
+                rates = [(q[1] - p[1]) / (q[0] - p[0]) for i, p in enumerate(points) for q in points[i:] if q[0] - p[0] >= span]
+                low += min(rates); high += max(rates)
+            return low, high
+        def ask(command):
+            begin = time.monotonic()
+            try:
+                done = subprocess.run(command + ["--json"], capture_output=True, text=True, timeout=order["seconds"])
+                if done.returncode: raise ValueError((done.stderr.strip().splitlines() or ["it stopped with an error"])[-1])
+                answer = json.loads(done.stdout)
+                answer["programs"] = [(str(p["name"]), float(p["cores"]), int(p["processes"])) for p in answer["programs"]]
+                float(answer["unnamed"]), float(answer["busy"]), int(answer["cores"])
+            except subprocess.TimeoutExpired: answer = f"no answer within {order['seconds']} seconds"
+            except (ValueError, KeyError, TypeError, OSError) as e: answer = f"no usable answer: {e}"
+            return answer, begin, time.monotonic()
+        try:
+            for kind, count in (("full", 1), ("half", 1), ("team", 3), ("odd", 1), ("asleep", 1), ("helpers", 1)): start(kind, count)
+            time.sleep(QUIET + 1)
+            with ThreadPoolExecutor() as pool:
+                first = dict(zip(order["commands"], pool.map(ask, order["commands"].values())))
+            time.sleep(0.2)
+            facts = {n: {k: truth(k, b, e) for k in started} for n, (_, b, e) in first.items()}
+        finally:
+            for group in started.values():
+                for process, _ in group: process.kill(); process.wait()
+        print(json.dumps({n: judge(tag, first[n][0], facts[n]) for n in order["commands"]}))
+
+def judge(tag, answer, fact):
+    results = []
+    def check(name, passed, detail=""): results.append([name, bool(passed), detail])
+    check("gives an answer, within its limits", isinstance(answer, dict), answer if isinstance(answer, str) else "")
+    if not results[0][1]: return results
+    def lines(kind): return [p for p in answer["programs"] if f"{tag}-{kind}.py" in p[0]]
+    def amount(kind): return sum(p[1] for p in lines(kind))
+    def close(kind):
+        low, high = fact[kind]
+        return low * 0.95 - 0.1 <= amount(kind) <= high * 1.05 + 0.1
+    def was(kind):
+        low, high = (f"{x:.2f}" for x in fact[kind])
+        return f"it was {low}" + (f" to {high}" if high != low else "")
+    def said(kind): return f"said {amount(kind):.2f} cores, {was(kind)}"
+    check("a program that has just started using one core", close("full"), said("full"))
+    check("a program using half a core", close("half"), said("half"))
+    check("a program with a strange name", close("odd"), said("odd"))
+    team = lines("team")
+    check("three processes of one program are one line, added up", len(team) == 1 and team[0][2] == 3 and close("team"),
+          f"{len(team)} line(s), {said('team')}")
+    check("a sleeping program isn't blamed", amount("asleep") < 0.05, said("asleep"))
+    amounts = [p[1] for p in answer["programs"]]
+    check("busiest first", amounts == sorted(amounts, reverse=True) and amounts != [])
+    found = amount("helpers") + answer["unnamed"]
+    check("work by helpers that are gone in a moment is not lost", found >= fact["helpers"][0] - 0.25,
+          f"accounted for {found:.2f} cores, {was('helpers')}")
+    everything = sum(amounts) + answer["unnamed"]
+    check("adds up to no more than the computer has", min(amounts + [answer["unnamed"]]) >= 0
+          and everything <= os.cpu_count() + 0.5 and abs(everything - answer["busy"]) <= 0.3 and answer["cores"] == os.cpu_count(),
+          f"{everything:.1f} of {os.cpu_count()} cores")
+    return results
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    main()

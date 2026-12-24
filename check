@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""check TOOL: runs a tool's checks, on its code and on the versions that are wrong on purpose.
+
+The code has to pass every check. Each wrong version has to fail at least one, and each check has to catch at least one
+wrong version: a check that never fails proves nothing.
+"""
+import json, os, shutil, subprocess, sys, tomllib
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    if len(sys.argv) != 2 or not os.path.isdir(folder := f"{here}/tools/{sys.argv[1]}"):
+        sys.exit("Usage: ./check TOOL, where TOOL is one of: " + ", ".join(sorted(os.listdir(f"{here}/tools"))))
+    with open(f"{folder}/limits.toml", "rb") as f: limits = tomllib.load(f)
+    fence = []
+    if not (limits["write"] and limits["network"]):
+        fence = ["bwrap", "--bind" if limits["write"] else "--ro-bind", "/", "/", "--die-with-parent"]
+        if not limits["network"]: fence.append("--unshare-net")
+        if not shutil.which("bwrap") or subprocess.run(fence + ["true"], capture_output=True).returncode:
+            sys.exit("The limits can't be enforced here: this needs bubblewrap (bwrap), and permission to use it.")
+    code = [f"code/{n}" for n in sorted(os.listdir(f"{folder}/code"))]
+    wrong = [f"wrong/{n}" for n in sorted(os.listdir(f"{folder}/wrong"))]
+    order = {"seconds": limits["seconds"], "commands": {n: fence + [f"{folder}/{n}"] for n in code + wrong}}
+    print(f"Checking {sys.argv[1]}. This takes a moment.\n")
+    done = subprocess.run([f"{folder}/checks"], input=json.dumps(order), capture_output=True, text=True)
+    if done.returncode: sys.exit("The checks themselves failed:\n" + done.stderr)
+    results, good = json.loads(done.stdout), True
+    for version in code:
+        print(version)
+        for name, passed, detail in results[version]:
+            good &= passed
+            print(f"  {'pass' if passed else 'FAIL'}  {name}" + (f" ({detail})" if detail else ""))
+    print("\nVersions that are wrong on purpose")
+    for version in wrong:
+        failed = [f"{name}" + (f" ({detail})" if detail else "") for name, passed, detail in results[version] if not passed]
+        good &= bool(failed)
+        print(f"  {'caught' if failed else 'MISSED'}  {version[6:]}" + (f": {failed[0]}" if failed else ""))
+    caught = {name for version in wrong for name, passed, _ in results[version] if not passed}
+    for name in [n for n, _, _ in results[code[0]] if n not in caught]:
+        good = False
+        print(f"  This check caught none of them, so it proves nothing yet: {name}")
+    print("\n" + ("All good." if good else "Something is wrong."))
+    sys.exit(not good)
+
+if __name__ == "__main__": main()

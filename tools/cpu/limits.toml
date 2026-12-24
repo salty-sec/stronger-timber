@@ -1,0 +1,6 @@
+# What this tool may do. The checks run it inside these limits, so a version that needs more fails.
+# A new version may ask for more, but only a person can grant it.
+
+write = false        # It changes no files.
+network = false      # It never goes online.
+seconds = 5          # It answers within this time.

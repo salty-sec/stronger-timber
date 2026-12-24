@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+# The obvious tool. `ps` looks right, but its percentage is an average over the whole life of each program.
+import json, os, subprocess
+lines = subprocess.run(["ps", "-eo", "pcpu=,args="], capture_output=True, text=True, check=True).stdout.splitlines()
+programs = {}
+for line in lines:
+    percent, words = line.split(None, 1)
+    name = " ".join(os.path.basename(w) for w in words.split()[:2])
+    entry = programs.setdefault(name, [0, 0]); entry[0] += float(percent) / 100; entry[1] += 1
+total = sum(c for c, _ in programs.values())
+print(json.dumps({"cores": os.cpu_count(), "busy": total, "unnamed": 0, "programs": [
+    {"name": n, "cores": c, "processes": k} for n, (c, k) in sorted(programs.items(), key=lambda p: -p[1][0])]}))

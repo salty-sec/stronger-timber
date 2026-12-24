@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+# Splits the kernel's line about a program at its spaces, which goes wrong when the program's own name has spaces in it.
+import json, os, time
+def worked(pid):
+    try: return sum(int(x) for x in open(f"/proc/{pid}/stat").read().split()[13:15] if x.isdigit())
+    except OSError: return 0
+pids = [p for p in os.listdir("/proc") if p.isdigit()]
+before = {p: worked(p) for p in pids}; time.sleep(1)
+programs = []
+for p in pids:
+    cores = (worked(p) - before[p]) / os.sysconf("SC_CLK_TCK")
+    try: words = open(f"/proc/{p}/cmdline").read().split("\0")
+    except OSError: continue
+    if cores > 0: programs.append({"name": " ".join(os.path.basename(w) for w in words[:2]), "cores": cores, "processes": 1})
+programs.sort(key=lambda p: -p["cores"])
+print(json.dumps({"cores": os.cpu_count(), "busy": sum(p["cores"] for p in programs), "unnamed": 0, "programs": programs}))
